@@ -44,7 +44,11 @@ class Normalizer(nnx.Module):
             shift, scale = np.zeros(shape, np.float32), np.ones(shape, np.float32)
             mode = self.modes[name]
             if stats is not None and mode != "identity":
-                s = {k: np.asarray(v, np.float32).reshape(shape) for k, v in stats[name].items()}
+                s = {
+                    k: np.asarray(v, np.float32).reshape(shape)
+                    for k, v in stats[name].items()
+                    if k in ("mean", "std", "min", "max")
+                }
                 if mode == "mean_std":
                     shift, scale = s["mean"], s["std"] + EPS
                 elif mode == "min_max":

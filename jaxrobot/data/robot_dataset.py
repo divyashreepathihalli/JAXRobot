@@ -35,6 +35,7 @@ IMAGENET_STATS = {
     "mean": np.array([0.485, 0.456, 0.406], dtype=np.float32),
     "std": np.array([0.229, 0.224, 0.225], dtype=np.float32),
 }
+_STAT_KEYS = ("mean", "std", "min", "max")
 _META_COLUMNS = ("timestamp", "frame_index", "episode_index", "index", "task_index")
 
 
@@ -221,7 +222,12 @@ class RobotDataset:
         meta = self.root / "meta"
         if (meta / "stats.json").exists():
             raw = json.loads((meta / "stats.json").read_text())
-            stats = {k: {s: np.asarray(v, dtype=np.float32) for s, v in d.items()} for k, d in raw.items()}
+            # Keep the per-feature moments; other keys (e.g. "count", quantiles) are not used here.
+            stats = {
+                k: {s: np.asarray(v, dtype=np.float32) for s, v in d.items() if s in _STAT_KEYS}
+                for k, d in raw.items()
+                if isinstance(d, dict)
+            }
         elif (meta / "episodes_stats.jsonl").exists():
             per_ep = [json.loads(l) for l in (meta / "episodes_stats.jsonl").read_text().splitlines() if l.strip()]
             stats = _aggregate_stats([e["stats"] for e in per_ep])

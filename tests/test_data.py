@@ -102,3 +102,22 @@ def test_loader_host_sharding(state_dataset_root):
         dl = DataLoader(ds, 10, num_workers=0, seed=3, shard_index=shard, num_shards=2)
         seen.append(np.concatenate([b["index"] for b in dl]))
     assert not set(seen[0]) & set(seen[1])
+
+
+def test_stats_json_extra_keys_are_ignored(tmp_path):
+    from flax import nnx
+
+    from jaxrobot.policies import ACTConfig, ACTPolicy
+
+    root = make_synthetic_dataset(tmp_path / "ds", num_episodes=2, episode_length=10)
+    stats = json.loads((root / "meta/stats.json").read_text())
+    for d in stats.values():
+        d["count"] = [20]
+        d["q01"] = [0.0] * len(d["mean"])
+    (root / "meta/stats.json").write_text(json.dumps(stats))
+    ds = RobotDataset(root)
+    assert set(ds.stats["action"]) == {"mean", "std", "min", "max"}
+    # Raw stats dicts with extra keys are also accepted by the policy.
+    cfg = ACTConfig.from_dataset(ds, chunk_size=4, n_action_steps=4, dim_model=32, n_heads=4,
+                                 dim_feedforward=64, n_encoder_layers=1, n_vae_encoder_layers=1)
+    ACTPolicy(cfg, {k: dict(v, count=np.array([20.0])) for k, v in ds.stats.items()}, rngs=nnx.Rngs(0))
