@@ -130,3 +130,7 @@ runtimes. It runs on CPU with two simulated devices.
 3. MJX versions of the ALOHA tasks for vectorized evaluation via `jax_rollout`.
 4. Grain-based multi-host input pipeline and FSDP sharding for larger policies.
 5. Pushing trained policies to the Hub.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Divyashree Sreepathihalli.
