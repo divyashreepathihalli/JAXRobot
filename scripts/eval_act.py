@@ -1,7 +1,7 @@
 """Roll out a trained ACT checkpoint in the ALOHA simulator.
 
     pip install gymnasium gym-aloha
-    python scripts/eval_act.py --checkpoint outputs/act --task AlohaInsertion-v0 \
+    MUJOCO_GL=glfw python scripts/eval_act.py   # glfw on macOS, egl on headless Linux --checkpoint outputs/act --task AlohaInsertion-v0 \
         --n-episodes 1 --video-dir outputs/act/videos
 
 Prints per-episode success and return, writes the first episodes as MP4.

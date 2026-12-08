@@ -49,7 +49,7 @@ Roll a checkpoint out in the ALOHA simulator and save a video:
 
 ```bash
 pip install gymnasium gym-aloha
-python scripts/eval_act.py --checkpoint outputs/act --task AlohaInsertion-v0 \
+MUJOCO_GL=egl python scripts/eval_act.py   # use MUJOCO_GL=glfw on macOS --checkpoint outputs/act --task AlohaInsertion-v0 \
   --n-episodes 1 --video-dir outputs/act/videos
 ```
 
