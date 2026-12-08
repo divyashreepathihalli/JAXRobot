@@ -1,25 +1,44 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "jaxrobot"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Robot learning in JAX: Hugging Face robot datasets, Flax NNX policies, Optax/Orbax training."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{name = "Divyashree Sreepathihalli"}]
 requires-python = ">=3.10"
 dependencies = [
   "jax>=0.4.35",
-  "flax>=0.10.0",
+  "flax>=0.12.0",
   "optax>=0.2.3",
   "orbax-checkpoint>=0.6.0",
   "numpy>=1.26",
   "pyarrow>=15",
 ]
 
-classifiers = ["License :: OSI Approved :: Apache Software License"]
+keywords = ["jax", "flax", "robotics", "imitation-learning", "robot-learning", "act"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/divyashreepathihalli/jaxrobot"
+Repository = "https://github.com/divyashreepathihalli/jaxrobot"
+Issues = "https://github.com/divyashreepathihalli/jaxrobot/issues"
 
 [project.optional-dependencies]
 video = ["av>=12"]
@@ -29,6 +48,9 @@ sim = ["gymnasium>=0.29", "gym-aloha>=0.1.1"]
 grain = ["grain>=0.2"]
 dev = ["pytest>=8", "av>=12", "pillow>=10"]
 all = ["av>=12", "huggingface_hub>=0.25", "pillow>=10", "gymnasium>=0.29"]
+
+[tool.setuptools.dynamic]
+version = {attr = "jaxrobot.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["jaxrobot*"]

@@ -21,7 +21,8 @@ Orbax, and scale the same jitted train step from one CPU to a TPU slice.
 ## Install
 
 ```bash
-pip install -e ".[video,hub]"      # core + PyAV video decoding + Hub download
+pip install "jaxrobot[video,hub]"  # core + PyAV video decoding + Hub download
+# or, from a clone: pip install -e ".[video,hub]"
 pip install -U "jax[cuda12]"        # or "jax[tpu]" on TPU VMs
 ```
 
@@ -133,4 +134,4 @@ runtimes. It runs on CPU with two simulated devices.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Divyashree Sreepathihalli.
+Apache License 2.0. See [LICENSE](https://github.com/divyashreepathihalli/jaxrobot/blob/main/LICENSE). Copyright 2026 Divyashree Sreepathihalli.
