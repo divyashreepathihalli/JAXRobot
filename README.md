@@ -1,5 +1,8 @@
 # jaxrobot
 
+[![PyPI](https://img.shields.io/pypi/v/jaxrobot)](https://pypi.org/project/jaxrobot/)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/divyashreepathihalli/JAXRobot/blob/main/notebooks/quickstart.ipynb)
+
 Robot learning in JAX: read robot datasets from the Hugging Face Hub as they are
 (parquet + video), train policies written in Flax NNX with Optax, checkpoint with
 Orbax, and scale the same jitted train step from one CPU to a TPU slice.
@@ -27,6 +30,8 @@ pip install -U "jax[cuda12]"        # or "jax[tpu]" on TPU VMs
 ```
 
 ## Quick start
+
+The fastest way to try it is the [Colab quickstart](https://colab.research.google.com/github/divyashreepathihalli/JAXRobot/blob/main/notebooks/quickstart.ipynb): it installs from PyPI, loads the ALOHA insertion sim dataset, trains ACT for a few hundred steps on a free GPU, and plays the policy in the simulator with an inline video.
 
 Smoke test without downloading anything (about a minute on CPU):
 
