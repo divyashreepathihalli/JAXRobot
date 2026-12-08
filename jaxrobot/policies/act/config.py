@@ -17,6 +17,9 @@ class ACTConfig:
     camera_keys: tuple[str, ...] = ("observation.images.top",)
     action_key: str = "action"
     action_dim: int = 14
+    # Camera frames are resized to this (height, width) before the policy sees
+    # them, in training data and at run time. None keeps the native size.
+    image_size: tuple[int, int] | None = None
 
     # Action chunking.
     chunk_size: int = 100
@@ -56,6 +59,8 @@ class ACTConfig:
 
     def __post_init__(self):
         self.camera_keys = tuple(self.camera_keys)
+        if self.image_size is not None:
+            self.image_size = tuple(self.image_size)
         if self.n_action_steps > self.chunk_size:
             raise ValueError("n_action_steps must be <= chunk_size")
         if not (self.camera_keys or self.env_state_key or self.state_key):
@@ -81,6 +86,7 @@ class ACTConfig:
             ),
             camera_keys=tuple(dataset.camera_keys),
             action_dim=f["action"].shape[0],
+            image_size=getattr(dataset, "image_size", None),
         )
         kw.update(overrides)
         return cls(**kw)

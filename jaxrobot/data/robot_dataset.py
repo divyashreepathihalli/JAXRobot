@@ -21,6 +21,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
@@ -30,6 +31,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from jaxrobot.data import video as video_lib
+from jaxrobot.data.transforms import resize_image
 
 IMAGENET_STATS = {
     "mean": np.array([0.485, 0.456, 0.406], dtype=np.float32),
@@ -91,6 +93,10 @@ class RobotDataset:
       episodes: optional subset of episode indices to expose.
       image_transform: optional callable applied to each float32 HWC image.
       tolerance_s: allowed timestamp error when decoding video frames.
+      image_size: optional ``(height, width)`` to resize camera frames to.
+      cache_video: decode each episode's video once (sequentially) and keep
+        the frames in memory as uint8, at ``image_size`` if given. Much faster
+        training when the decoded dataset fits in RAM.
     """
 
     def __init__(
@@ -104,6 +110,8 @@ class RobotDataset:
         episodes: Sequence[int] | None = None,
         image_transform: Callable[[np.ndarray], np.ndarray] | None = None,
         tolerance_s: float = 1e-4,
+        image_size: tuple[int, int] | None = None,
+        cache_video: bool = False,
     ):
         self.root = Path(root)
         self.repo_id = repo_id
@@ -125,6 +133,10 @@ class RobotDataset:
         }
         self.image_transform = image_transform
         self.tolerance_s = tolerance_s
+        self.image_size = tuple(image_size) if image_size else None
+        self.cache_video = cache_video
+        self._frame_cache: dict[tuple[int, str], np.ndarray] = {}
+        self._cache_lock = threading.Lock()
 
         self._load_tables()
         self._load_episode_meta()
@@ -277,14 +289,38 @@ class RobotDataset:
         pad = (target < lo) | (target >= hi)
         return np.clip(target, lo, hi - 1), pad
 
+    def _episode_frames(self, ep: int, key: str) -> np.ndarray:
+        """All frames of one episode's video, decoded once and cached."""
+        cached = self._frame_cache.get((ep, key))
+        if cached is not None:
+            return cached
+        with self._cache_lock:
+            if (ep, key) not in self._frame_cache:
+                lo, hi = self._ep_bounds[ep]
+                path, offset = self._video_loc[(ep, key)]
+                start = float(self.columns["timestamp"][lo]) + offset
+                frames = video_lib.decode_video_range(path, start, hi - lo, self.fps)
+                self._frame_cache[(ep, key)] = resize_image(frames, self.image_size)
+            return self._frame_cache[(ep, key)]
+
+    def preload_video(self) -> None:
+        """Decodes every episode into the in-memory cache up front."""
+        for ep in self.episode_indices:
+            for key in self.video_keys:
+                self._episode_frames(ep, key)
+
     def _visual(self, key: str, rows: np.ndarray) -> np.ndarray:
         if key in self._images:
             frames = np.stack([_decode_image(self._images[key][r]) for r in rows])
+            frames = resize_image(frames, self.image_size)
+        elif self.cache_video:
+            ep = int(self.columns["episode_index"][rows[0]])
+            frames = self._episode_frames(ep, key)[rows - self._ep_bounds[ep][0]]
         else:
             ep = int(self.columns["episode_index"][rows[0]])
             path, offset = self._video_loc[(ep, key)]
             ts = self.columns["timestamp"][rows] + offset
-            frames = video_lib.decode_video_frames(path, ts, self.tolerance_s)
+            frames = resize_image(video_lib.decode_video_frames(path, ts, self.tolerance_s), self.image_size)
         imgs = frames.astype(np.float32) / 255.0
         if self.image_transform is not None:
             imgs = np.stack([self.image_transform(im) for im in imgs])

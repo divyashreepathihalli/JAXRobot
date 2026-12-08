@@ -91,8 +91,14 @@ def _match(wanted: dict, ts: float, eps: float = 1e-6):
     return None
 
 
-def encode_video(path: str, frames: np.ndarray, fps: int, codec: str = "libx264") -> None:
-    """Writes uint8 ``frames`` (N, H, W, 3) to an MP4. Used for tests and tooling."""
+def encode_video(
+    path: str, frames: np.ndarray, fps: int, codec: str = "libx264", crf: int = 0, gop: int = 1
+) -> None:
+    """Writes uint8 ``frames`` (N, H, W, 3) to an MP4.
+
+    Defaults (lossless, every frame a keyframe) suit test fixtures; pass e.g.
+    ``crf=23, gop=50`` for small files meant for viewing.
+    """
     av = _require_av()
     frames = np.asarray(frames, dtype=np.uint8)
     with av.open(path, mode="w") as container:
@@ -100,11 +106,34 @@ def encode_video(path: str, frames: np.ndarray, fps: int, codec: str = "libx264"
         stream.width = frames.shape[2]
         stream.height = frames.shape[1]
         stream.pix_fmt = "yuv420p"
-        # Every frame a keyframe keeps random access exact and cheap in tests.
-        stream.options = {"g": "1", "crf": "0"} if codec == "libx264" else {}
+        stream.options = {"g": str(gop), "crf": str(crf)} if codec == "libx264" else {}
         for img in frames:
             frame = av.VideoFrame.from_ndarray(img, format="rgb24")
             for packet in stream.encode(frame):
                 container.mux(packet)
         for packet in stream.encode():
             container.mux(packet)
+
+
+def decode_video_range(path: str, start_s: float, num_frames: int, fps: float) -> np.ndarray:
+    """Decodes ``num_frames`` consecutive frames starting at ``start_s`` seconds.
+
+    One seek plus sequential decoding, much faster than per-timestamp lookups
+    when a whole episode is needed (e.g. to cache it in memory).
+    """
+    av = _require_av()
+    half = 0.5 / fps
+    frames = []
+    with av.open(path) as container:
+        stream = container.streams.video[0]
+        tb = float(stream.time_base)
+        container.seek(int(max(0.0, start_s) / tb), stream=stream, backward=True, any_frame=False)
+        for frame in container.decode(stream):
+            if frame.pts is None or frame.pts * tb < start_s - half:
+                continue
+            frames.append(frame.to_ndarray(format="rgb24"))
+            if len(frames) == num_frames:
+                break
+    if len(frames) != num_frames:
+        raise ValueError(f"expected {num_frames} frames from {start_s}s in {path}, decoded {len(frames)}")
+    return np.stack(frames)

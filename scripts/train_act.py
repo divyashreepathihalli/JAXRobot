@@ -35,6 +35,15 @@ def main(argv=None):
     p.add_argument("--chunk-size", type=int, default=100)
     p.add_argument("--n-action-steps", type=int, default=None)
     p.add_argument("--lr", type=float, default=1e-5)
+    p.add_argument("--lr-backbone", type=float, default=None, help="defaults to --lr")
+    p.add_argument("--dim-model", type=int, default=512)
+    p.add_argument("--dim-feedforward", type=int, default=3200)
+    p.add_argument("--n-heads", type=int, default=8)
+    p.add_argument("--kl-weight", type=float, default=10.0)
+    p.add_argument("--image-size", type=int, nargs=2, default=None, metavar=("H", "W"),
+                   help="resize camera frames, e.g. 120 160 (4x smaller than 480x640)")
+    p.add_argument("--cache-video", action="store_true",
+                   help="decode all video into RAM once (uint8, at --image-size)")
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--log-every", type=int, default=100)
     p.add_argument("--save-every", type=int, default=10_000)
@@ -63,8 +72,18 @@ def main(argv=None):
     probe = RobotDataset(root, repo_id=repo_id, download=True)
     fps = probe.fps
     dataset = RobotDataset(
-        root, delta_timestamps={"action": [i / fps for i in range(args.chunk_size)]}
+        root,
+        delta_timestamps={"action": [i / fps for i in range(args.chunk_size)]},
+        image_size=args.image_size,
+        cache_video=args.cache_video,
     )
+    if args.cache_video and dataset.video_keys:
+        import time
+
+        t = time.perf_counter()
+        dataset.preload_video()
+        n_bytes = sum(v.nbytes for v in dataset._frame_cache.values())
+        print(f"cached video: {n_bytes / 2**30:.2f} GiB in {time.perf_counter() - t:.0f}s")
     print(f"dataset: {root} ({dataset.num_episodes} episodes, {len(dataset)} frames, {fps} fps)")
     print(f"cameras: {dataset.camera_keys}")
 
@@ -72,6 +91,11 @@ def main(argv=None):
         chunk_size=args.chunk_size,
         n_action_steps=args.n_action_steps or args.chunk_size,
         optimizer_lr=args.lr,
+        optimizer_lr_backbone=args.lr_backbone if args.lr_backbone is not None else args.lr,
+        dim_model=args.dim_model,
+        dim_feedforward=args.dim_feedforward,
+        n_heads=args.n_heads,
+        kl_weight=args.kl_weight,
     )
     if args.small:
         overrides.update(dim_model=64, n_heads=4, dim_feedforward=256, n_encoder_layers=2, n_vae_encoder_layers=2)

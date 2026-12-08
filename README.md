@@ -42,7 +42,16 @@ python scripts/train_act.py \
   --pretrained-backbone      # ImageNet ResNet-18 weights via torchvision
 ```
 
-Add `--data-parallel` to split each batch across all local devices.
+Add `--data-parallel` to split each batch across all local devices. On a laptop CPU,
+`--image-size 120 160 --cache-video` trains on 4x smaller frames decoded once into RAM.
+
+Roll a checkpoint out in the ALOHA simulator and save a video:
+
+```bash
+pip install gymnasium gym-aloha
+python scripts/eval_act.py --checkpoint outputs/act --task AlohaInsertion-v0 \
+  --n-episodes 1 --video-dir outputs/act/videos
+```
 
 ### In Python
 

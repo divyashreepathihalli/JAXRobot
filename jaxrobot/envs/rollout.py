@@ -16,14 +16,23 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from jaxrobot.data.transforms import resize_image
 from jaxrobot.robots.runtime import PolicyRunner
 
 
-def aloha_obs_adapter(obs: Mapping[str, Any], camera_key: str = "observation.images.top") -> dict:
-    """Maps ``gym_aloha`` ``pixels_agent_pos`` observations to dataset feature names."""
+def aloha_obs_adapter(
+    obs: Mapping[str, Any],
+    camera_key: str = "observation.images.top",
+    image_size: tuple[int, int] | None = None,
+) -> dict:
+    """Maps ``gym_aloha`` ``pixels_agent_pos`` observations to dataset feature names.
+
+    ``image_size`` must match the size the policy was trained on (``cfg.image_size``).
+    """
+    img = resize_image(np.asarray(obs["pixels"]["top"]), image_size)
     return {
         "observation.state": np.asarray(obs["agent_pos"], np.float32),
-        camera_key: np.asarray(obs["pixels"]["top"], np.float32) / 255.0,
+        camera_key: img.astype(np.float32) / 255.0,
     }
 
 
@@ -35,6 +44,9 @@ def evaluate_gym(
     obs_adapter: Callable[[Any], Mapping[str, np.ndarray]] = aloha_obs_adapter,
     max_steps: int | None = None,
     seed: int = 0,
+    record_episodes: int = 0,
+    render: Callable[[Any], np.ndarray] | None = None,
+    log_fn: Callable[[str], None] | None = print,
 ) -> dict:
     """Success rate and returns over ``n_episodes`` of a Gymnasium env.
 
@@ -43,29 +55,43 @@ def evaluate_gym(
         import gymnasium as gym, gym_aloha  # noqa
         make = lambda: gym.make("gym_aloha/AlohaInsertion-v0", obs_type="pixels_agent_pos")
         evaluate_gym(PolicyRunner(policy), make, n_episodes=50)
+
+    With ``record_episodes=k`` the first ``k`` episodes' frames are returned
+    under ``"videos"`` (uint8 ``(T, H, W, 3)`` each). ``render(obs)`` picks the
+    frame; by default the ``top`` camera of an ALOHA observation.
     """
     env = make_env()
     max_steps = max_steps or getattr(env.spec, "max_episode_steps", None) or 1000
-    successes, returns = [], []
+    render = render or (lambda o: np.asarray(o["pixels"]["top"]))
+    successes, returns, videos = [], [], []
     for ep in range(n_episodes):
         obs, info = env.reset(seed=seed + ep)
         runner.reset()
         total, success = 0.0, False
+        frames = [render(obs)] if ep < record_episodes else None
         for _ in range(max_steps):
             action = runner.select_action(obs_adapter(obs))
             obs, reward, terminated, truncated, info = env.step(action)
             total += float(reward)
             success = success or bool(info.get("is_success", False))
+            if frames is not None:
+                frames.append(render(obs))
             if terminated or truncated:
                 break
         successes.append(success)
         returns.append(total)
+        if frames is not None:
+            videos.append(np.stack(frames))
+        if log_fn:
+            log_fn(f"episode {ep}: success={success} return={total:.1f} "
+                   f"(running success rate {np.mean(successes):.2f})")
     env.close()
     return {
         "success_rate": float(np.mean(successes)),
         "avg_return": float(np.mean(returns)),
         "successes": successes,
         "returns": returns,
+        "videos": videos,
     }
 
 
